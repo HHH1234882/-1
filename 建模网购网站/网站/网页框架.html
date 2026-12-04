@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<!--
+  改动说明（本文件：index.html 商城首页）
+  1. 【第 434~435 行】顶栏「你好，请登录」「免费注册」超链接 → 登录.html
+  2. 【第 580 行】右侧会员卡「登录 / 注册」按钮 → 登录.html
+  3. 新增登录状态：读取 localStorage.loginUser，显示「你好，demo」「登录成功」提示条，并提供「退出登录」
+  4. 【第 447~448 行】原「JD」色块 +「京东」文字，改为 logo 图片（assets/logo.jpg 上传后的链接）+「网页商城」
+  5. 页面内所有「京东」字样（超市、物流、白条、之家、配送）统一改为「网页商城」
+  6. 轮播恢复原来的淡入淡出 / 圆点 / 箭头 / 4 秒自动播放，共 5 张：第 1 张为「冬季促销」图，第 2~5 张先放占位块待替换；高度用 aspect-ratio:1497/778 自适应
+  7. 【本次】秒杀区（限时秒杀）与热门推荐区的商品由 emoji 色块改为真实商品图片，图片整体包在 <a> 超链接里，点击跳到「商品详情.html?id=xxx」（target="_blank" 打开新页面）
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网页商城 - 正品低价 · 品质保障 · 配送及时</title>
+<style>
+  /* ============ 基础重置 ============ */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    background: #f4f4f4;
+    color: #333;
+    font-size: 14px;
+  }
+  a { text-decoration: none; color: inherit; }
+  ul, li { list-style: none; }
+  button { font-family: inherit; cursor: pointer; border: none; }
+  .container { width: 1190px; margin: 0 auto; }
+
+  /* ============ 登录状态 & 提示条 ============ */
+  .login-toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-20px);
+    display: flex; align-items: center; gap: 8px;
+    background: #fff; border: 1px solid #ffd7d5; border-left: 4px solid #e1251b;
+    color: #e1251b; font-size: 15px; font-weight: 700;
+    padding: 12px 26px; border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.14);
+    opacity: 0; pointer-events: none; transition: .35s; z-index: 60;
+  }
+  .login-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .login-toast .ok { font-size: 18px; }
+  .side-user .logged-in {
+    color: #e1251b; font-size: 13px; font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .side-user .avatar.on { background: #52c41a; }
+
+  /* ============ 顶部通栏 ============ */
+  .topbar {
+    background: #f5f5f5;
+    border-bottom: 1px solid #eee;
+    font-size: 12px;
+    color: #999;
+  }
+  .topbar .container {
+    display: flex; justify-content: space-between; align-items: center;
+    height: 30px;
+  }
+  .topbar-left span { margin-right: 16px; }
+  .topbar-left .location { color: #e1251b; }
+  .topbar-right a { margin-left: 16px; color: #999; }
+  .topbar-right a:hover { color: #e1251b; }
+  .topbar-right .red { color: #e1251b; }
+
+  /* ============ 头部：Logo + 搜索 + 购物车 ============ */
+  .header { background: #fff; }
+  .header .container {
+    display: flex; align-items: center;
+    height: 100px; gap: 30px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    flex-shrink: 0;
+  }
+  /* 【改动 3】原来的「JD」红色方块改为上传的 logo 图片 */
+  .logo .logo-img {
+    display: block; height: 70px; width: auto;
+    border-radius: 4px;
+  }
+  .logo .name { font-size: 22px; font-weight: 700; color: #e1251b; }
+  .logo .slogan { font-size: 12px; color: #999; }
+
+  .search-box {
+    flex: 1; display: flex; height: 40px;
+  }
+  .search-box input {
+    flex: 1; border: 2px solid #e1251b; border-right: none;
+    padding: 0 14px; font-size: 14px; outline: none;
+  }
+  .search-box button {
+    width: 90px; background: #e1251b; color: #fff;
+    font-size: 16px; font-weight: 700;
+  }
+  .search-box button:hover { background: #c81623; }
+  .hot-words { margin-top: 6px; font-size: 12px; color: #999; }
+  .hot-words a { margin-right: 10px; }
+  .hot-words a:hover { color: #e1251b; }
+
+  .cart {
+    position: relative; flex-shrink: 0;
+    border: 1px solid #e3e3e3; background: #fff;
+    height: 40px; padding: 0 20px;
+    display: flex; align-items: center; gap: 8px;
+    color: #e1251b; font-size: 14px;
+  }
+  .cart .badge {
+    position: absolute; top: -8px; right: -6px;
+    background: #e1251b; color: #fff;
+    min-width: 18px; height: 18px; border-radius: 9px;
+    font-size: 12px; line-height: 18px; text-align: center;
+    padding: 0 5px;
+  }
+
+  /* ============ 主导航 ============ */
+  .main-nav { background: #fff; border-bottom: 2px solid #e1251b; }
+  .main-nav .container { display: flex; height: 44px; align-items: center; }
+  .all-cat {
+    display: block;
+    width: 210px; background: #e1251b; color: #fff;
+    height: 44px; line-height: 44px; text-align: center;
+    font-size: 16px; font-weight: 700; flex-shrink: 0;
+  }
+  .all-cat:hover { background: #c81623; }
+  .nav-links { display: flex; gap: 28px; margin-left: 30px; }
+  .nav-links a { font-size: 16px; font-weight: 500; }
+  .nav-links a.active, .nav-links a:hover { color: #e1251b; }
+
+  /* ============ 主视觉区 ============ */
+  .hero { padding: 10px 0 20px; }
+  .hero .container { display: flex; gap: 10px; }
+
+  /* 左侧分类 */
+  .category {
+    width: 210px; background: #fff; flex-shrink: 0;
+  }
+  .category li {
+    height: 42px; padding: 0 18px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; cursor: pointer; position: relative;
+  }
+  .category li:hover { background: #f7f7f7; }
+  .category li:hover .sub { display: block; }
+  .category .sub {
+    display: none; position: absolute; left: 210px; top: 0;
+    width: 640px; min-height: 100%; background: #fff;
+    border: 1px solid #eee; padding: 18px 22px; z-index: 20;
+    box-shadow: 2px 2px 10px rgba(0,0,0,.1);
+  }
+  .sub-group { margin-bottom: 14px; }
+  .sub-group h4 { font-size: 14px; margin-bottom: 8px; }
+  .sub-group a { margin-right: 14px; color: #666; font-size: 13px; line-height: 24px; }
+  .sub-group a:hover { color: #e1251b; }
+
+  /* 中间轮播（【改动 6】5 张图，保留原淡入淡出 + 圆点 + 箭头 + 4 秒自动播放） */
+  .banner {
+    flex: 1; position: relative; overflow: hidden;
+    aspect-ratio: 1497 / 778;   /* 和第一张图同比例，换图不会被裁切 */
+    min-width: 0;
+    border-radius: 4px;
+    background: #eef3fb;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity .6s;
+  }
+  .slide.active { opacity: 1; z-index: 1; }
+  .slide a { display: block; width: 100%; height: 100%; }
+  .slide img {
+    display: block; width: 100%; height: 100%;
+    object-fit: cover;
+  }
+  /* 第 2~5 张的占位块：换成自己的图片后可以删掉 */
+  .slide-ph {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+    background: linear-gradient(135deg, #dfeafc, #f4f8ff);
+    color: #7a90b8; font-size: 14px; letter-spacing: 1px;
+  }
+  .slide-ph b { font-size: 22px; color: #4a6fa5; }
+  .banner .dots {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; z-index: 5;
+  }
+  .dots span {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(0,0,0,.22); cursor: pointer; transition: .2s;
+  }
+  .dots span.active { background: #e1251b; }
+  .banner .arrow {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 58px; background: rgba(0,0,0,.22);
+    color: #fff; font-size: 20px; z-index: 5; border-radius: 2px;
+  }
+  .banner .arrow:hover { background: rgba(0,0,0,.4); }
+  .banner .arrow.prev { left: 0; }
+  .banner .arrow.next { right: 0; }
+
+  /* 右侧推荐 */
+  .side-card {
+    width: 240px; background: #fff; flex-shrink: 0;
+    display: flex; flex-direction: column;
+  }
+  .side-user {
+    padding: 20px 16px; text-align: center;
+    background: linear-gradient(180deg, #fdecec 0%, #fff 70%);
+  }
+  .side-user .avatar {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: #e1251b; color: #fff; font-size: 26px;
+    line-height: 56px; margin: 0 auto 10px;
+  }
+  .side-user .login-tip { color: #666; margin-bottom: 12px; font-size: 13px; }
+  .side-user .login-btn {
+    display: inline-block;
+    background: #e1251b; color: #fff; padding: 8px 30px; border-radius: 16px;
+  }
+  .side-user .login-btn:hover { background: #c81623; }
+  .side-tags { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+  .side-tags a {
+    border: 1px solid #eee; border-radius: 12px;
+    padding: 5px 12px; font-size: 12px; color: #666;
+  }
+  .side-tags a:hover { color: #e1251b; border-color: #e1251b; }
+  .side-promo { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+  .side-promo .item {
+    flex: 1; border-radius: 6px; display: flex; flex-direction: column;
+    justify-content: center; padding: 0 14px; color: #fff;
+  }
+  .side-promo .item b { font-size: 15px; }
+  .side-promo .item small { opacity: .9; }
+  .sp1 { background: #fff1f0; color: #e1251b; }
+  .sp2 { background: #f0f7ff; color: #1e6fd9; }
+  .side-promo .item.sp1 { color: #e1251b; }
+  .side-promo .item.sp2 { color: #1e6fd9; }
+
+  /* ============ 秒杀 ============ */
+  .seckill {
+    background: #fff; margin-bottom: 20px;
+  }
+  .seckill-head {
+    display: flex; align-items: center; gap: 16px;
+    padding: 18px 20px 12px;
+  }
+  .seckill-head h3 { font-size: 22px; color: #e1251b; }
+  .seckill-time { display: flex; gap: 5px; }
+  .seckill-time em {
+    background: #333; color: #fff; font-style: normal;
+    padding: 2px 6px; border-radius: 3px; font-size: 14px;
+  }
+  .seckill-more { margin-left: auto; color: #999; font-size: 13px; }
+  .seckill-list {
+    display: flex; gap: 10px; padding: 0 20px 20px;
+  }
+  .seckill-item {
+    flex: 1; text-align: center; border: 1px solid #f0f0f0;
+    border-radius: 6px; padding: 14px 8px; transition: .2s;
+    min-width: 0;
+  }
+  .seckill-item:hover { box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+  /* 【本次改动】秒杀缩略图：改为图片，整体可点击 */
+  .seckill-item .thumb {
+    display: block;
+    height: 130px; margin-bottom: 10px;
+    border-radius: 4px; overflow: hidden; background: #fff;
+  }
+  .seckill-item .thumb img {
+    display: block; width: 100%; height: 100%;
+    object-fit: cover; transition: transform .35s;
+  }
+  .seckill-item:hover .thumb img { transform: scale(1.06); }
+  .seckill-item .title {
+    display: block; font-size: 13px; color: #333; line-height: 18px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .seckill-item .title:hover { color: #e1251b; }
+  .seckill-item .price-row { margin-top: 6px; }
+  .seckill-item .price { color: #e1251b; font-size: 18px; font-weight: 700; }
+  .seckill-item .old { color: #999; text-decoration: line-through; font-size: 12px; margin-left: 6px; }
+
+  /* ============ 商品楼层 ============ */
+  .floor { background: #fff; margin-bottom: 20px; }
+  .floor-head {
+    display: flex; align-items: center; padding: 18px 20px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .floor-head h3 { font-size: 20px; }
+  .floor-head .line { width: 4px; height: 20px; background: #e1251b; margin-right: 10px; }
+  .floor-head .tabs { margin-left: 30px; display: flex; gap: 20px; }
+  .floor-head .tabs a { color: #666; }
+  .floor-head .tabs a.active, .floor-head .tabs a:hover { color: #e1251b; }
+  .floor-head .more { margin-left: auto; color: #999; font-size: 13px; }
+
+  .goods-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 16px 20px;
+  }
+  .goods-card {
+    border: 1px solid #f0f0f0; border-radius: 6px; overflow: hidden;
+    transition: .2s; background: #fff;
+  }
+  .goods-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.12); transform: translateY(-3px); }
+  /* 【本次改动】推荐商品缩略图：改为图片，整体可点击 */
+  .goods-card .thumb {
+    display: block; height: 180px; overflow: hidden; background: #fff;
+  }
+  .goods-card .thumb img {
+    display: block; width: 100%; height: 100%;
+    object-fit: cover; transition: transform .35s;
+  }
+  .goods-card:hover .thumb img { transform: scale(1.06); }
+  .goods-card .info { padding: 12px; }
+  .goods-card .title {
+    display: block; font-size: 13px; color: #333; height: 40px; line-height: 20px;
+    overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    display: -webkit-box;
+  }
+  .goods-card .title:hover { color: #e1251b; }
+  .goods-card .desc { color: #999; font-size: 12px; margin: 6px 0; }
+  .goods-card .price-row { display: flex; align-items: center; justify-content: space-between; }
+  .goods-card .price { color: #e1251b; font-size: 18px; font-weight: 700; }
+  .goods-card .price::before { content: "¥"; font-size: 12px; }
+  .goods-card .comment { color: #999; font-size: 12px; }
+  .goods-card .add-cart {
+    margin-top: 10px; width: 100%; background: #fff5f5; color: #e1251b;
+    border: 1px solid #e1251b; border-radius: 4px; padding: 7px 0; font-size: 13px;
+  }
+  .goods-card .add-cart:hover { background: #e1251b; color: #fff; }
+
+  /* 渐变占位背景（保留，供未配图的商品兜底） */
+  .g1 { background: linear-gradient(135deg, #ffe9e6, #ffd1cc); }
+  .g2 { background: linear-gradient(135deg, #e8f1ff, #d3e6ff); }
+  .g3 { background: linear-gradient(135deg, #eafbe7, #d2f3cd); }
+  .g4 { background: linear-gradient(135deg, #fff6e0, #ffe9b8); }
+  .g5 { background: linear-gradient(135deg, #f3e8ff, #e5d3ff); }
+
+  /* ============ 服务保障条 ============ */
+  .service { background: #fff; margin-bottom: 20px; }
+  .service .container {
+    display: flex; padding: 26px 0;
+  }
+  .service .item {
+    flex: 1; text-align: center; border-right: 1px solid #f0f0f0;
+  }
+  .service .item:last-child { border-right: none; }
+  .service .item .icon { font-size: 30px; margin-bottom: 8px; }
+  .service .item b { display: block; font-size: 15px; }
+  .service .item small { color: #999; font-size: 12px; }
+
+  /* ============ 页脚 ============ */
+  .footer { background: #fff; border-top: 1px solid #eee; }
+  .footer-cols {
+    display: flex; padding: 30px 0; gap: 40px;
+  }
+  .footer-cols .col { flex: 1; }
+  .footer-cols h5 { font-size: 14px; margin-bottom: 14px; }
+  .footer-cols a { display: block; color: #666; font-size: 12px; line-height: 26px; }
+  .footer-cols a:hover { color: #e1251b; }
+  .copyright {
+    text-align: center; color: #999; font-size: 12px;
+    padding: 20px 0 30px; border-top: 1px solid #f0f0f0; line-height: 24px;
+  }
+
+  /* ============ 回到顶部 ============ */
+  .back-top {
+    position: fixed; right: 30px; bottom: 60px;
+    width: 40px; height: 40px; background: #fff; border: 1px solid #eee;
+    border-radius: 4px; color: #666; font-size: 18px; display: none;
+  }
+  .back-top.show { display: block; }
+
+  /* ============ 响应式：平板 ≤768px ============ */
+  @media (max-width: 768px) {
+    .container { width: 100%; padding: 0 12px; }
+
+    /* 顶部通栏精简 */
+    .topbar-right a:nth-child(n+3) { display: none; }
+    .topbar-left span:nth-child(2) { display: none; }
+
+    /* 头部换行：搜索框占满一行 */
+    .header .container {
+      flex-wrap: wrap; height: auto; padding: 10px 12px; gap: 10px;
+    }
+    .logo .logo-img { height: 44px; }
+    .logo .name { font-size: 18px; }
+    .logo .slogan { display: none; }
+    .search-wrap { order: 3; width: 100%; }
+    .search-box button { width: 76px; }
+    .cart { margin-left: auto; padding: 0 14px; }
+    .hot-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 主导航横向滚动 */
+    .main-nav .container { overflow-x: auto; gap: 18px; scrollbar-width: none; }
+    .main-nav .container::-webkit-scrollbar { display: none; }
+    .all-cat { width: auto; padding: 0 14px; font-size: 14px; }
+    .nav-links { margin-left: 0; gap: 18px; white-space: nowrap; }
+    .nav-links a { font-size: 14px; }
+
+    /* 主视觉：单列，隐藏侧栏分类与右侧卡片 */
+    .hero { padding: 8px 0 12px; }
+    .hero .container { flex-direction: column; gap: 10px; }
+    .category, .side-card { display: none; }
+    /* banner 沿用 aspect-ratio 自适应，宽度撑满即可 */
+
+    /* 秒杀横向滑动 */
+    .seckill-list { overflow-x: auto; gap: 8px; padding: 0 12px 14px; scrollbar-width: none; }
+    .seckill-list::-webkit-scrollbar { display: none; }
+    .seckill-item { flex: 0 0 42%; }
+    .seckill-item .thumb { height: 140px; }
+
+    /* 商品两列 */
+    .goods-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 12px; }
+    .goods-card .thumb { height: 140px; }
+    .goods-card .title { font-size: 12px; }
+
+    /* 服务保障 两列 */
+    .service .container { flex-wrap: wrap; gap: 16px 0; }
+    .service .item { flex: 0 0 50%; border-right: none; }
+
+    /* 页脚两列 */
+    .footer-cols { flex-wrap: wrap; gap: 20px; padding: 20px 12px; }
+    .footer-cols .col { flex: 0 0 50%; }
+
+    .back-top { right: 14px; bottom: 40px; }
+  }
+
+  /* ============ 响应式：小屏手机 ≤480px ============ */
+  @media (max-width: 480px) {
+    /* banner 高度仍由 aspect-ratio 决定，小屏下自动变矮 */
+
+    .seckill-item { flex: 0 0 50%; }
+    .seckill-item .thumb { height: 110px; }
+
+    .goods-card .thumb { height: 120px; }
+    .goods-card .price { font-size: 16px; }
+    .goods-card .add-cart { padding: 6px 0; font-size: 12px; }
+
+    .floor-head h3, .seckill-head h3 { font-size: 16px; }
+    .floor-head .tabs { margin-left: 14px; gap: 12px; }
+    .floor-head .tabs a { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ===== 登录成功提示条 ===== -->
+  <div class="login-toast" id="loginToast">
+    <span class="ok">✅</span><span id="loginToastText">登录成功，欢迎回来！</span>
+  </div>
+
+  <!-- ===== 顶部通栏 ===== -->
+  <div class="topbar">
+    <div class="container">
+      <div class="topbar-left">
+        <span class="location">📍 西安</span>
+        <span>欢迎来到网页商城</span>
+      </div>
+      <div class="topbar-right">
+        <!-- 【改动 1】登录/注册超链接：login.html → 登录.html -->
+        <a href="登录.html" class="red" id="loginLink">你好，请登录</a>
+        <a href="登录.html" id="secondLink">免费注册</a>
+        <a href="#">我的订单</a>
+        <a href="#">客户服务</a>
+        <a href="#">网站导航</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 头部 ===== -->
+  <div class="header">
+    <div class="container">
+      <div class="logo">
+        <!-- 【改动 4】原来的「JD」方块 +「京东」文字，换成 logo 图片 + 「网页商城」文字 -->
+        <img class="logo-img" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZlhibUUNXolwPHxcwTdcS6Tsn1d" alt="网页商城 WYSC 为便宜而生">
+        <span class="name">网页商城</span>
+        <span class="slogan">正品低价</span>
+      </div>
+      <div class="search-wrap" style="flex:1">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="搜索商品：手机 / 电脑 / 家电 / 服饰…">
+          <button onclick="doSearch()">搜索</button>
+        </div>
+        <div class="hot-words">
+          热门：<a href="#">iPhone 16</a><a href="#">笔记本电脑</a><a href="#">空调</a><a href="#">运动鞋</a><a href="#">零食礼盒</a>
+        </div>
+      </div>
+      <button class="cart" onclick="viewCart()">
+        🛒 购物车 <span class="badge" id="cartBadge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== 主导航 ===== -->
+  <div class="main-nav">
+    <div class="container">
+      <!-- 超链接：商品 → 商品页 -->
+      <a href="goods.html" class="all-cat">全部商品分类</a>
+      <nav class="nav-links">
+        <a href="#" class="active">首页</a>
+        <a href="#">秒杀</a>
+        <a href="#">新品首发</a>
+        <a href="#">品牌闪购</a>
+        <a href="#">网页商城超市</a>
+        <a href="#">电器城</a>
+        <a href="#">生鲜</a>
+        <a href="#">网页商城物流</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ===== 主视觉 ===== -->
+  <section class="hero">
+    <div class="container">
+      <!-- 左侧分类 -->
+      <aside class="category">
+        <ul>
+          <li>📱 手机 / 数码 / 通讯
+            <span class="sub">
+              <div class="sub-group"><h4>手机</h4><a href="#">智能手机</a><a href="#">游戏手机</a><a href="#">老人机</a><a href="#">对讲机</a></div>
+              <div class="sub-group"><h4>数码</h4><a href="相机主图1.jpg">相机</a><a href="#">耳机</a><a href="#">智能穿戴</a><a href="#">平板</a></div>
+            </span>
+          </li>
+          <li>💻 电脑 / 办公 / 外设
+            <span class="sub">
+              <div class="sub-group"><h4>电脑整机</h4><a href="#">笔记本</a><a href="#">台式机</a><a href="#">显示器</a></div>
+              <div class="sub-group"><h4>外设办公</h4><a href="#">键盘鼠标</a><a href="#">打印机</a><a href="#">文具</a></div>
+            </span>
+          </li>
+          <li>📺 家用电器 / 大电小电
+            <span class="sub">
+              <div class="sub-group"><h4>大家电</h4><a href="#">空调</a><a href="#">冰箱</a><a href="#">洗衣机</a><a href="#">电视</a></div>
+              <div class="sub-group"><h4>厨卫小电</h4><a href="#">电饭煲</a><a href="#">扫地机</a><a href="#">破壁机</a></div>
+            </span>
+          </li>
+          <li>👕 服饰内衣 / 鞋靴箱包
+            <span class="sub">
+              <div class="sub-group"><h4>男装女装</h4><a href="#">T恤</a><a href="#">外套</a><a href="#">裤装</a><a href="#">连衣裙</a></div>
+              <div class="sub-group"><h4>鞋包</h4><a href="#">运动鞋</a><a href="#">皮鞋</a><a href="#">双肩包</a></div>
+            </span>
+          </li>
+          <li>🛋 家居家装 / 厨具家纺
+            <span class="sub">
+              <div class="sub-group"><h4>家装建材</h4><a href="#">灯具</a><a href="#">沙发</a><a href="#">床品</a></div>
+              <div class="sub-group"><h4>厨具</h4><a href="#">锅具</a><a href="#">餐具</a><a href="#">收纳</a></div>
+            </span>
+          </li>
+          <li>🍎 生鲜 / 食品 / 酒水
+            <span class="sub">
+              <div class="sub-group"><h4>生鲜</h4><a href="#">水果</a><a href="#">肉类</a><a href="#">海鲜</a></div>
+              <div class="sub-group"><h4>食品酒水</h4><a href="#">零食</a><a href="#">饮料</a><a href="#">白酒</a></div>
+            </span>
+          </li>
+          <li>💊 美妆个护 / 母婴玩具
+            <span class="sub">
+              <div class="sub-group"><h4>美妆</h4><a href="#">面部护理</a><a href="#">彩妆</a><a href="#">香水</a></div>
+              <div class="sub-group"><h4>母婴</h4><a href="#">奶粉</a><a href="#">纸尿裤</a><a href="#">玩具</a></div>
+            </span>
+          </li>
+          <li>🚗 运动户外 / 汽车用品
+            <span class="sub">
+              <div class="sub-group"><h4>运动</h4><a href="#">健身器材</a><a href="#">骑行</a><a href="#">露营装备</a></div>
+              <div class="sub-group"><h4>车载</h4><a href="#">行车记录仪</a><a href="#">机油</a><a href="#">轮胎</a></div>
+            </span>
+          </li>
+          <li>📚 图书文娱 / 医药保健
+            <span class="sub">
+              <div class="sub-group"><h4>图书</h4><a href="#">小说</a><a href="#">教辅</a><a href="#">童书</a></div>
+              <div class="sub-group"><h4>保健</h4><a href="#">营养保健</a><a href="#">医疗器械</a></div>
+            </span>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- 【改动 5】5 张轮播图：冬季促销 / 数码促销 / 狗粮 / 猫粮 / 粉扑 -->
+      <div class="banner" id="banner">
+        <!-- 第 1 张：冬季促销 -->
+        <div class="slide active">
+          <a href="goods.html" title="冬季促销 · 加绒大衣 / 棉袄 / 裤子">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/VobWb7h5jo1JVMx3S6ScUiWInzb" alt="冬季促销 加绒大衣 棉袄 裤子 立即查看">
+          </a>
+        </div>
+
+        <!-- 第 2 张：数码促销 -->
+        <div class="slide">
+          <a href="goods.html" title="数码促销 · 照相机 / 手机 / 平板电脑 / 笔记本电脑">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/COKAbHUxDo7CO7xyuqEc2UB5nmc" alt="数码促销 照相机 手机 平板电脑 笔记本电脑">
+          </a>
+        </div>
+
+        <!-- 第 3 张：一粒牌狗粮 -->
+        <div class="slide">
+          <a href="goods.html" title="一粒牌狗粮 · 为狗狗健康而生">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/TY1rbIhQooPZwJxWC6kcZO4lnRg" alt="一粒牌狗粮 天然狗粮 为狗狗健康而生">
+          </a>
+        </div>
+
+        <!-- 第 4 张：天然猫粮 -->
+        <div class="slide">
+          <a href="goods.html" title="天然猫粮 · 专注猫猫肠道安全">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Ov5dbHqqEo3BfFxe6abcYUuEnqh" alt="天然猫粮 专注猫猫肠道安全 保持毛毛顺滑">
+          </a>
+        </div>
+
+        <!-- 第 5 张：粉嫩少女粉扑 -->
+        <div class="slide">
+          <a href="goods.html" title="粉嫩少女粉扑 · 限时活动热销中">
+            <img src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/K8pbbDLFtouzEZx8CBRcV17dn6c" alt="粉嫩少女粉扑 限时活动热销中">
+          </a>
+        </div>
+
+        <button class="arrow prev" onclick="moveSlide(-1)">‹</button>
+        <button class="arrow next" onclick="moveSlide(1)">›</button>
+        <div class="dots" id="dots"></div>
+      </div>
+
+      <!-- 右侧卡片 -->
+      <aside class="side-card">
+        <div class="side-user">
+          <div class="avatar" id="sideAvatar">J</div>
+          <div class="login-tip" id="loginTip">登录后享更多专属优惠</div>
+          <!-- 【改动 2】登录/注册按钮超链接：login.html → 登录.html -->
+          <a class="login-btn" href="登录.html" id="loginBtn">登录 / 注册</a>
+        </div>
+        <div class="side-tags">
+          <a href="#">领券中心</a><a href="#">钱豆</a><a href="#">白条</a>
+          <a href="#">以旧换新</a><a href="#">企业购</a><a href="#">拍卖</a>
+        </div>
+        <div class="side-promo">
+          <div class="item sp1"><b>🍖 生鲜日百</b><small>产地直发 · 新鲜到家</small></div>
+          <div class="item sp2"><b>💻 办公好物</b><small>满 99 减 20</small></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===== 秒杀（限时秒杀） ===== -->
+  <section class="seckill">
+    <div class="seckill-head">
+      <h3>⚡ 限时秒杀</h3>
+      <div class="seckill-time" id="seckillTime">
+        <em id="h">00</em>:<em id="m">00</em>:<em id="s">00</em>
+      </div>
+      <a class="seckill-more" href="#">更多秒杀 ›</a>
+    </div>
+    <div class="seckill-list" id="seckillList"></div>
+  </section>
+
+  <!-- ===== 商品楼层 ===== -->
+  <section class="floor">
+    <div class="floor-head">
+      <span class="line"></span><h3>热门推荐</h3>
+      <div class="tabs">
+        <a href="#" class="active">为你推荐</a><a href="#">数码好物</a><a href="#">家居生活</a><a href="#">美食馋嘴</a>
+      </div>
+      <a class="more" href="goods.html">查看更多 ›</a>
+    </div>
+    <div class="goods-grid" id="goodsGrid"></div>
+  </section>
+
+  <!-- ===== 服务保障 ===== -->
+  <section class="service">
+    <div class="container">
+      <div class="item"><div class="icon">🚚</div><b>网页商城物流</b><small>当日/次日送达</small></div>
+      <div class="item"><div class="icon">✅</div><b>正品保障</b><small>行货正品 假一赔十</small></div>
+      <div class="item"><div class="icon">🔄</div><b>7天无理由</b><small>便捷退换货服务</small></div>
+      <div class="item"><div class="icon">💰</div><b>价格保护</b><small>买贵就赔 价保30天</small></div>
+      <div class="item"><div class="icon">🎧</div><b>专属客服</b><small>7×24 小时在线</small></div>
+    </div>
+  </section>
+
+  <!-- ===== 页脚 ===== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-cols">
+        <div class="col">
+          <h5>购物指南</h5>
+          <a href="#">购物流程</a><a href="#">会员介绍</a><a href="#">生活旅行</a><a href="#">常见问题</a>
+        </div>
+        <div class="col">
+          <h5>配送方式</h5>
+          <a href="#">上门自提</a><a href="#">211限时达</a><a href="#">配送服务查询</a><a href="#">海外配送</a>
+        </div>
+        <div class="col">
+          <h5>支付方式</h5>
+          <a href="#">货到付款</a><a href="#">在线支付</a><a href="#">分期付款</a><a href="#">公司转账</a>
+        </div>
+        <div class="col">
+          <h5>售后服务</h5>
+          <a href="#">售后政策</a><a href="#">价格保护</a><a href="#">退款说明</a><a href="#">返修退换货</a>
+        </div>
+        <div class="col">
+          <h5>特色服务</h5>
+          <a href="#">网页商城白条</a><a href="#">以旧换新</a><a href="#">企业采购</a><a href="#">网页商城之家</a>
+        </div>
+      </div>
+    </div>
+    <div class="copyright">
+      本页面为网页商城风格的静态演示页面，仅用于学习与原型展示，非官方电商站点。<br>
+      Copyright © 2026 WYSC · 网页商城 · 商品与价格均为示例数据
+    </div>
+  </footer>
+
+  <button class="back-top" id="backTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+/* ================= 商品数据（含图片地址 + 详情页链接） ================= */
+const seckillGoods = [
+  { id: "sk1", img: "手机.jpg", title: "智能手机 12+256G", price: 1999, old: 2999 },
+  { id: "sk2", img: "https://aka.doubaocdn.com/s/P7pqEeBOPS", title: "降噪蓝牙耳机 入耳式", price: 299, old: 499 },
+  { id: "sk3", img: "https://aka.doubaocdn.com/s/rba7qts4Bm", title: "智能手表 运动健康", price: 599, old: 899 },
+  { id: "sk4", img: "https://aka.doubaocdn.com/s/o7Xnf203UT", title: "便携蓝牙音箱 防水", price: 159, old: 259 },
+  { id: "sk5", img: "笔记本电脑.jpg", title: "轻薄笔记本电脑 14英寸", price: 4299, old: 5299 },
+  { id: "sk6", img: "https://aka.doubaocdn.com/s/SC1lylw9jU", title: "高清数码相机 旅行套装", price: 1299, old: 1899 },
+];
+
+const recommendGoods = [
+  { id: "rc1", img: "手机1.jpg", title: "旗舰5G智能手机 骁龙芯片 大屏长续航", desc: "自营 · 次日达 · 白条分期", price: 3299, comment: "2.3万+" },
+  { id: "rc2", img: "https://aka.doubaocdn.com/s/Ry8IzvrUb7", title: "14英寸轻薄本 办公学习商务笔记本", desc: "自营 · 三年质保", price: 4699, comment: "1.1万+" },
+  { id: "rc3", img: "https://aka.doubaocdn.com/s/sV5VwcsmPb", title: "头戴式无线降噪耳机 游戏音乐通用", desc: "网页商城配送 · 7天无理由", price: 459, comment: "3.6万+" },
+  { id: "rc4", img: "https://aka.doubaocdn.com/s/TYagy63DOc", title: "智能运动手表 心率血氧监测防水", desc: "自营 · 多种表带可选", price: 699, comment: "8千+" },
+  { id: "rc5", img: "https://aka.doubaocdn.com/s/hznfYNme46", title: "65英寸 4K超清全面屏液晶电视", desc: "自营 · 上门安装", price: 2799, comment: "1.9万+" },
+  { id: "rc6", img: "https://aka.doubaocdn.com/s/5maye45J7M", title: "双开门风冷无霜冰箱 大容量家用", desc: "大家电 · 送货入户", price: 3599, comment: "6千+" },
+  { id: "rc7", img: "https://aka.doubaocdn.com/s/oTuXQhUrUm", title: "轻便透气运动鞋 男女同款跑步鞋", desc: "品牌直供 · 多色可选", price: 239, comment: "5.2万+" },
+  { id: "rc8", img: "https://aka.doubaocdn.com/s/fmGE8Q5UNb", title: "休闲零食大礼包 整箱混合装送礼", desc: "产地直发 · 满99减20", price: 89, comment: "4.7万+" },
+  { id: "rc9", img: "https://aka.doubaocdn.com/s/beYkdNIcac", title: "北欧简约布艺沙发 客厅小户型组合", desc: "家装 · 免费量尺", price: 1899, comment: "2千+" },
+  { id: "rc10", img: "https://aka.doubaocdn.com/s/LFapOPYpJu", title: "保湿护肤套装 补水修护面部礼盒", desc: "自营 · 正品保障", price: 329, comment: "1.5万+" },
+];
+
+/* 详情页地址：商品详情.html?id=xxx */
+function detailUrl(id) {
+  return "商品详情.html?id=" + encodeURIComponent(id);
+}
+
+/* ================= 渲染秒杀（图片 + 超链接，新窗口打开） ================= */
+function renderSeckill() {
+  document.getElementById("seckillList").innerHTML = seckillGoods.map(g => `
+    <div class="seckill-item">
+      <a class="thumb" href="${detailUrl(g.id)}" target="_blank" rel="noopener" title="${g.title} · 点击查看详情">
+        <img src="${g.img}" alt="${g.title}">
+      </a>
+      <a class="title" href="${detailUrl(g.id)}" target="_blank" rel="noopener" title="${g.title}">${g.title}</a>
+      <div class="price-row"><span class="price">¥${g.price}</span><span class="old">¥${g.old}</span></div>
+    </div>`).join("");
+}
+
+/* ================= 渲染推荐商品（图片 + 超链接，新窗口打开） ================= */
+let cartCount = 0;
+function renderGoods() {
+  document.getElementById("goodsGrid").innerHTML = recommendGoods.map((g, i) => `
+    <div class="goods-card">
+      <a class="thumb" href="${detailUrl(g.id)}" target="_blank" rel="noopener" title="${g.title} · 点击查看详情">
+        <img src="${g.img}" alt="${g.title}">
+      </a>
+      <div class="info">
+        <a class="title" href="${detailUrl(g.id)}" target="_blank" rel="noopener">${g.title}</a>
+        <div class="desc">${g.desc}</div>
+        <div class="price-row">
+          <span class="price">${g.price}</span>
+          <span class="comment">${g.comment} 评价</span>
+        </div>
+        <button class="add-cart" onclick="addCart(${i})">加入购物车</button>
+      </div>
+    </div>`).join("");
+}
+
+function addCart(i) {
+  cartCount++;
+  document.getElementById("cartBadge").textContent = cartCount;
+  const name = recommendGoods[i].title;
+  alert("已加入购物车：" + name);
+}
+
+function viewCart() {
+  alert(cartCount === 0 ? "购物车还是空的，快去挑选心仪好物吧～" : "购物车中共 " + cartCount + " 件商品");
+}
+
+function doSearch() {
+  const kw = document.getElementById("searchInput").value.trim();
+  alert(kw ? '正在搜索："' + kw + '"（演示页面，未接入真实商品库）' : "请输入要搜索的商品关键词");
+}
+
+/* ================= 轮播（【改动 7】恢复原效果：淡入淡出 + 圆点 + 箭头 + 4 秒自动播） ================= */
+let cur = 0;
+const slides = document.querySelectorAll(".slide");
+const dotsBox = document.getElementById("dots");
+
+slides.forEach((_, i) => {
+  const d = document.createElement("span");
+  if (i === 0) d.classList.add("active");
+  d.onclick = () => goSlide(i);
+  dotsBox.appendChild(d);
+});
+const dots = dotsBox.querySelectorAll("span");
+
+function goSlide(n) {
+  slides[cur].classList.remove("active");
+  dots[cur].classList.remove("active");
+  cur = (n + slides.length) % slides.length;
+  slides[cur].classList.add("active");
+  dots[cur].classList.add("active");
+}
+function moveSlide(dir) { goSlide(cur + dir); }
+setInterval(() => moveSlide(1), 4000);
+
+/* ================= 秒杀倒计时 ================= */
+let remain = 2 * 3600 + 35 * 60 + 12;
+function tick() {
+  if (remain <= 0) remain = 24 * 3600;
+  const h = String(Math.floor(remain / 3600)).padStart(2, "0");
+  const m = String(Math.floor((remain % 3600) / 60)).padStart(2, "0");
+  const s = String(remain % 60).padStart(2, "0");
+  document.getElementById("h").textContent = h;
+  document.getElementById("m").textContent = m;
+  document.getElementById("s").textContent = s;
+  remain--;
+}
+tick();
+setInterval(tick, 1000);
+
+/* ================= 回到顶部 ================= */
+const backTop = document.getElementById("backTop");
+window.addEventListener("scroll", () => {
+  backTop.classList.toggle("show", window.scrollY > 400);
+});
+
+/* ================= 登录状态（登录页写入 localStorage，这里读取） ================= */
+function getLoginUser() {
+  try {
+    return JSON.parse(localStorage.getItem("loginUser")) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyLoginState() {
+  const user = getLoginUser();
+  if (!user) return;
+
+  const name = user.name || (user.account ? String(user.account).split("@")[0] : "用户");
+
+  // 1. 顶部通栏
+  const loginLink = document.getElementById("loginLink");
+  loginLink.textContent = "你好，" + name;
+  loginLink.href = "javascript:void(0)";
+  const secondLink = document.getElementById("secondLink");
+  secondLink.textContent = "退出登录";
+  secondLink.href = "javascript:logout()";
+
+  // 2. 右侧会员卡片
+  const avatar = document.getElementById("sideAvatar");
+  avatar.textContent = name.charAt(0).toUpperCase();
+  avatar.classList.add("on");
+  document.getElementById("loginTip").innerHTML = '<span style="color:#52c41a">● </span>登录成功，欢迎回来';
+  const loginBtn = document.getElementById("loginBtn");
+  loginBtn.textContent = "退出登录";
+  loginBtn.href = "javascript:logout()";
+
+  // 3. 首次进入时弹出「登录成功」提示，3 秒后自动消失
+  let shown = false;
+  try { shown = !!sessionStorage.getItem("welcomeShown"); } catch (e) {}
+  if (!shown) {
+    try { sessionStorage.setItem("welcomeShown", "1"); } catch (e) {}
+    const toast = document.getElementById("loginToast");
+    document.getElementById("loginToastText").textContent = "登录成功，欢迎回来，" + name + "！";
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 3000);
+  }
+}
+
+function logout() {
+  try {
+    localStorage.removeItem("loginUser");
+    sessionStorage.removeItem("welcomeShown");
+  } catch (e) {}
+  location.href = "index.html";
+}
+
+/* 初始化 */
+applyLoginState();
+renderSeckill();
+renderGoods();
+</script>
+</body>
+</html>
+
