@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>登录系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+        body {
+            background: #f5f5f5;
+            padding: 50px 0;
+        }
+        .container {
+            width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .login-type {
+            display: flex;
+            margin-bottom: 25px;
+            border-bottom: 1px solid #eee;
+        }
+        .type-btn {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            font-size: 16px;
+            cursor: pointer;
+            background: none;
+            border: none;
+            outline: none;
+        }
+        .type-btn.active {
+            color: #4a90e2;
+            border-bottom: 2px solid #4a90e2;
+            font-weight: bold;
+        }
+        .login-panel {
+            display: none;
+        }
+        .login-panel.active {
+            display: block;
+        }
+        table {
+            width: 100%;
+        }
+        .td1 {
+            width: 120px;
+            padding: 15px 10px;
+            text-align: right;
+            font-size: 14px;
+        }
+        .td2 {
+            padding: 15px 10px;
+        }
+        input[type="text"],
+        input[type="password"] {
+            width: 180px;
+            height: 28px;
+            padding: 0 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            outline: none;
+        }
+        input:focus {
+            border-color: #4a90e2;
+        }
+        p {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .error {
+            color: red;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+        .code-box {
+            display: inline-block;
+            width: 110px;
+            height: 40px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+        #verifyCanvas, #regVerifyCanvas {
+            width: 100%;
+            height: 100%;
+            background: #fafafa;
+        }
+        .btn-box {
+            padding: 20px 10px 10px 130px;
+        }
+        .btn {
+            width: 120px;
+            height: 38px;
+            background: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 15px;
+        }
+        .btn:hover {
+            background: #357abd;
+        }
+        .register-box {
+            display: none;
+        }
+        .demo-tip {
+            margin-top: 16px;
+            padding: 10px 12px;
+            background: #f0f7ff;
+            border: 1px dashed #b9d6f5;
+            border-radius: 4px;
+            color: #357abd;
+            font-size: 12px;
+            line-height: 20px;
+        }
+        /* 登录成功提示 */
+        .success-box {
+            width: 600px;
+            margin: 50px auto;
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .success-box h2 {
+            color: #4a90e2;
+            margin-bottom: 12px;
+        }
+        .success-box .jump-tip {
+            color: #999;
+            font-size: 13px;
+            margin-bottom: 24px;
+        }
+        .success-box .info {
+            text-align: left;
+            font-size: 15px;
+            line-height: 2.4;
+            color: #333;
+            background: #fafafa;
+            border-radius: 6px;
+            padding: 16px 22px;
+        }
+        .success-box .go-btn {
+            margin-top: 26px;
+            padding: 10px 34px;
+            background: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .success-box .go-btn:hover {
+            background: #357abd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="login-type">
+            <button class="type-btn active" onclick="switchPanel(0)">账号密码登录</button>
+            <button class="type-btn" onclick="switchPanel(1)">手机号密码登录</button>
+        </div>
+        <div class="login-panel active" id="panel1">
+            <table>
+                <tr>
+                    <td class="td1">*邮箱账号</td>
+                    <td class="td2">
+                        <input id="acc_login" type="text" placeholder="请输入邮箱前缀" />@163.com
+                        <div class="error" id="accErr">您输入的账号或者密码不正确</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="td1">*密码</td>
+                    <td class="td2">
+                        <input id="acc_pwd" type="password" placeholder="请输入密码" />
+                    </td>
+                </tr>
+                <tr>
+                    <td class="td1">*验证码</td>
+                    <td class="td2">
+                        <input id="acc_code" type="text" placeholder="请输入验证码" />
+                        <div class="code-box" onclick="drawCode()">
+                            <canvas id="verifyCanvas"></canvas>
+                        </div>
+                        <p>看不清？<a href="javascript:drawCode()">换一张</a></p>
+                        <div class="error" id="codeErr1">验证码错误！</div>
+                    </td>
+                </tr>
+            </table>
+            <div class="btn-box">
+                <input type="button" class="btn" value="登录" onclick="accLogin()">
+                <input type="button" class="btn" value="去注册" onclick="goRegister()">
+            </div>
+            <div class="demo-tip">
+                演示账号：邮箱前缀 demo，密码 123456（手机号 13800000000）；也可以先「去注册」自己的账号。
+            </div>
+        </div>
+        <div class="login-panel" id="panel2">
+            <table>
+                <tr>
+                    <td class="td1">*手机号码</td>
+                    <td class="td2">
+                        <input id="phone_login" type="text" placeholder="请输入手机号" />
+                        <div class="error" id="phoneErr">您输入的手机号或者密码不正确</div>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="td1">*密码</td>
+                    <td class="td2">
+                        <input id="phone_pwd" type="password" placeholder="请输入密码" />
+                    </td>
+                </tr>
+                <tr>
+                    <td class="td1">*验证码</td>
+                    <td class="td2">
+                        <input id="phone_code" type="text" placeholder="请输入验证码" />
+                        <div class="code-box" onclick="drawCode()">
+                            <canvas id="verifyCanvas"></canvas>
+                        </div>
+                        <p>看不清？<a href="javascript:drawCode()">换一张</a></p>
+                        <div class="error" id="codeErr2">验证码错误！</div>
+                    </td>
+                </tr>
+            </table>
+            <div class="btn-box">
+                <input type="button" class="btn" value="登录" onclick="phoneLogin()">
+                <input type="button" class="btn" value="去注册" onclick="goRegister()">
+            </div>
+            <div class="demo-tip">
+                演示账号：手机号 13800000000，密码 123456。
+            </div>
+        </div>
+        <div class="register-box" id="registerBox">
+            <form id="registerForm">
+                <table width="600px" align="center" cellspacing="0" cellpadding="0">
+                    <tr>
+                        <td class="td1">*邮件地址</td>
+                        <td class="td2">
+                            <input id="emailaddr" name="emailaddr" type="text" />@163.com
+                            <p>6~18个字符，字母开头</p>
+                            <div class="error" id="emailErr">邮件地址格式不正确！</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="td1">*密码</td>
+                        <td class="td2">
+                            <input id="psd1" name="psd1" type="password" />
+                            <p>6~16个字符，区分大小写</p>
+                            <div class="error" id="psd1Err">密码长度必须为6~16位！</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="td1">*确认密码</td>
+                        <td class="td2">
+                            <input id="psd2" name="psd2" type="password" />
+                            <p>请再次输入密码</p>
+                            <div class="error" id="psd2Err">两次输入密码不一致！</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="td1">*手机号码</td>
+                        <td class="td2">
+                            <input id="phone" name="phone" type="text" />
+                            <p>用于找回密码</p>
+                            <div class="error" id="phoneRegErr">手机号码格式不正确！</div>
+                        </td>
+                    </tr>
+                    <!-- 注册验证码 -->
+                    <tr>
+                        <td class="td1">*验证码</td>
+                        <td class="td2">
+                            <input id="reg_code" type="text" placeholder="请输入验证码" />
+                            <div class="code-box" onclick="drawRegCode()">
+                                <canvas id="regVerifyCanvas"></canvas>
+                            </div>
+                            <p>看不清？<a href="javascript:drawRegCode()">换一张</a></p>
+                            <div class="error" id="codeErr3">验证码错误！</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td class="btn-box">
+                            <input type="button" class="btn" value="立即注册" onclick="regSubmit()">
+                            <input type="button" class="btn" value="返回登录" onclick="goLogin()">
+                        </td>
+                    </tr>
+                </table>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 本地存储用户
+        let userList = JSON.parse(localStorage.getItem('userList')) || [];
+        // 首次使用内置一个演示账号，方便直接登录体验
+        if (userList.length === 0) {
+            userList = [{ email: 'demo@163.com', pwd: '123456', phone: '13800000000' }];
+            localStorage.setItem('userList', JSON.stringify(userList));
+        }
+        let codeValue = '';        // 登录页验证码
+        let regCodeValue = '';     // 注册页验证码
+        let canvas, ctx;
+        let regCanvas, regCtx;
+
+        // 切换登录面板
+        function switchPanel(index) {
+            hideAllErr();
+            document.querySelectorAll('.type-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+            document.getElementById('panel1').classList.toggle('active', index === 0);
+            document.getElementById('panel2').classList.toggle('active', index === 1);
+            initCanvas();
+            drawCode();
+        }
+
+        // 初始化登录验证码画布
+        function initCanvas() {
+            let activePanel = document.querySelector('.login-panel.active');
+            canvas = activePanel.querySelector('#verifyCanvas');
+            ctx = canvas.getContext('2d');
+            canvas.width = 110;
+            canvas.height = 40;
+        }
+
+        // 初始化注册验证码画布
+        function initRegCanvas() {
+            regCanvas = document.getElementById('regVerifyCanvas');
+            regCtx = regCanvas.getContext('2d');
+            regCanvas.width = 110;
+            regCanvas.height = 40;
+        }
+
+        // 随机字符
+        function getRandomChar() {
+            const str = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+            return str[Math.floor(Math.random() * str.length)];
+        }
+
+        // 随机颜色
+        function getRandomColor(min, max) {
+            let r = Math.floor(Math.random() * (max - min) + min);
+            let g = Math.floor(Math.random() * (max - min) + min);
+            let b = Math.floor(Math.random() * (max - min) + min);
+            return `rgb(${r},${g},${b})`;
+        }
+
+        // 绘制登录验证码
+        function drawCode() {
+            if (!canvas) initCanvas();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                let char = getRandomChar();
+                code += char;
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = getRandomColor(50, 150);
+                let x = 20 + i * 22;
+                let y = 26;
+                let deg = Math.random() * 20 - 10;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(deg * Math.PI / 180);
+                ctx.fillText(char, 0, 0);
+                ctx.restore();
+            }
+            for (let i = 0; i < 100; i++) {
+                ctx.beginPath();
+                ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, 1, 0, 2 * Math.PI);
+                ctx.fillStyle = getRandomColor(50, 150);
+                ctx.fill();
+            }
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+                ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+                ctx.strokeStyle = getRandomColor(100, 200);
+                ctx.stroke();
+            }
+            codeValue = code;
+        }
+
+        // 绘制注册验证码
+        function drawRegCode() {
+            if (!regCanvas) initRegCanvas();
+            regCtx.clearRect(0, 0, regCanvas.width, regCanvas.height);
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                let char = getRandomChar();
+                code += char;
+                regCtx.font = 'bold 24px Arial';
+                regCtx.textAlign = 'center';
+                regCtx.fillStyle = getRandomColor(50, 150);
+                let x = 20 + i * 22;
+                let y = 26;
+                let deg = Math.random() * 20 - 10;
+                regCtx.save();
+                regCtx.translate(x, y);
+                regCtx.rotate(deg * Math.PI / 180);
+                regCtx.fillText(char, 0, 0);
+                regCtx.restore();
+            }
+            for (let i = 0; i < 100; i++) {
+                regCtx.beginPath();
+                regCtx.arc(Math.random() * regCanvas.width, Math.random() * regCanvas.height, 1, 0, 2 * Math.PI);
+                regCtx.fillStyle = getRandomColor(50, 150);
+                regCtx.fill();
+            }
+            for (let i = 0; i < 5; i++) {
+                regCtx.beginPath();
+                regCtx.moveTo(Math.random() * regCanvas.width, Math.random() * regCanvas.height);
+                regCtx.lineTo(Math.random() * regCanvas.width, Math.random() * regCanvas.height);
+                regCtx.strokeStyle = getRandomColor(100, 200);
+                regCtx.stroke();
+            }
+            regCodeValue = code;
+        }
+
+        // 隐藏所有错误提示
+        function hideAllErr() {
+            document.querySelectorAll('.error').forEach(item => item.style.display = 'none');
+        }
+
+        // 进入注册页
+        function goRegister() {
+            hideAllErr();
+            document.querySelector('.login-type').style.display = 'none';
+            document.querySelectorAll('.login-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById('registerBox').style.display = 'block';
+            initRegCanvas();
+            drawRegCode(); // 进入注册页自动生成验证码
+        }
+
+        // 返回登录页
+        function goLogin() {
+            hideAllErr();
+            document.querySelector('.login-type').style.display = 'flex';
+            document.getElementById('panel1').classList.add('active');
+            document.getElementById('panel2').classList.remove('active');
+            document.getElementById('registerBox').style.display = 'none';
+            initCanvas();
+            drawCode();
+        }
+
+        // 账号登录
+        function accLogin() {
+            hideAllErr();
+            let acc = document.getElementById('acc_login').value.trim();
+            let pwd = document.getElementById('acc_pwd').value.trim();
+            let code = document.getElementById('acc_code').value.toUpperCase();
+            let fullAcc = acc + '@163.com';
+
+            if (code !== codeValue) {
+                document.getElementById('codeErr1').style.display = 'block';
+                drawCode();
+                return;
+            }
+
+            let user = userList.find(item => item.email === fullAcc && item.pwd === pwd);
+            if (user) {
+                showSuccess(user);
+            } else {
+                document.getElementById('accErr').style.display = 'block';
+                drawCode();
+            }
+        }
+
+        // 手机登录
+        function phoneLogin() {
+            hideAllErr();
+            let phone = document.getElementById('phone_login').value.trim();
+            let pwd = document.getElementById('phone_pwd').value.trim();
+            let code = document.getElementById('phone_code').value.toUpperCase();
+
+            if (code !== codeValue) {
+                document.getElementById('codeErr2').style.display = 'block';
+                drawCode();
+                return;
+            }
+
+            let user = userList.find(item => item.phone === phone && item.pwd === pwd);
+            if (user) {
+                showSuccess(user);
+            } else {
+                document.getElementById('phoneErr').style.display = 'block';
+                drawCode();
+            }
+        }
+
+        // 注册提交
+        function regSubmit() {
+            hideAllErr();
+            let email = document.getElementById('emailaddr').value.trim();
+            let fullEmail = email + '@163.com';
+            let psd1 = document.getElementById('psd1').value.trim();
+            let psd2 = document.getElementById('psd2').value.trim();
+            let phone = document.getElementById('phone').value.trim();
+            let code = document.getElementById('reg_code').value.toUpperCase(); // 注册验证码
+
+            let emailReg = /^[a-zA-Z][a-zA-Z0-9_]{4,16}[a-zA-Z0-9]$/;
+            let phoneReg = /^1[3-9]\d{9}$/;
+
+            // 验证码校验
+            if (code !== regCodeValue) {
+                document.getElementById('codeErr3').style.display = 'block';
+                drawRegCode();
+                return;
+            }
+
+            if (!emailReg.test(email)) {
+                document.getElementById('emailErr').style.display = 'block';
+                return;
+            }
+            if (psd1.length < 6 || psd1.length > 16) {
+                document.getElementById('psd1Err').style.display = 'block';
+                return;
+            }
+            if (psd1 !== psd2) {
+                document.getElementById('psd2Err').style.display = 'block';
+                return;
+            }
+            if (!phoneReg.test(phone)) {
+                document.getElementById('phoneRegErr').style.display = 'block';
+                return;
+            }
+
+            let hasPhone = userList.some(item => item.phone === phone);
+            if (hasPhone) {
+                alert("该手机号码已经注册了账号");
+                return;
+            }
+            let hasEmail = userList.some(item => item.email === fullEmail);
+            if (hasEmail) {
+                alert("该邮箱已被注册");
+                return;
+            }
+
+            userList.push({ email: fullEmail, pwd: psd1, phone: phone });
+            localStorage.setItem('userList', JSON.stringify(userList));
+            alert("注册成功！即将返回登录页");
+            goLogin();
+        }
+
+        // 登录成功：写入登录状态 → 提示 → 自动跳回商城首页
+        function showSuccess(user) {
+            const name = user.email.split('@')[0];
+            localStorage.setItem('loginUser', JSON.stringify({
+                name: name,
+                account: user.email,
+                phone: user.phone,
+                loginTime: Date.now()
+            }));
+
+            document.body.innerHTML = `
+                <div class="success-box">
+                    <h2>登录成功 🎉</h2>
+                    <div class="jump-tip">2 秒后自动返回商城首页…</div>
+                    <div class="info">
+                        <p>您的账号：${user.email}</p>
+                        <p>您的手机号：${user.phone}</p>
+                    </div>
+                    <button class="go-btn" onclick="goHome()">立即进入首页</button>
+                </div>
+            `;
+            setTimeout(goHome, 2000);
+        }
+
+        // 返回商城主界面
+        function goHome() {
+            location.href = '网页框架.html';
+        }
+
+        window.onload = () => {
+            switchPanel(0);
+        };
+    </script>
+</body>
+</html>
